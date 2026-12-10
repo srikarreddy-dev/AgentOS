@@ -1,5 +1,7 @@
 # AgentOS
 
+[Product guide and edition roadmap](docs/product-guide.md) — usage, limits and planned commercial tiers.
+
 **A bounded, auditable tool-execution runtime for Python.**  
 **Version:** 1.0.0-rc.1 · **Status:** Release candidate, not an autonomous-agent platform.
 

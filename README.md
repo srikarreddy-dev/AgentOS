@@ -1,5 +1,9 @@
 # AgentOS
 
+## v0.3.0 milestone
+
+AuditStore records completed execution reports transactionally in SQLite, excluding arguments, output, memory and error text. It is not crash-safe execution journaling or a tamper-proof audit service.
+
 A bounded, auditable executor for explicitly supplied agent tool plans. No model provider or external API is required.
 
 ## Quick start

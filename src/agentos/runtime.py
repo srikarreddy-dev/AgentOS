@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import json
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from time import monotonic
 from types import MappingProxyType
 from typing import Any, Callable, Mapping
@@ -27,6 +27,17 @@ class Tool:
     name: str
     handler: Callable[[Mapping[str, Any], "Memory"], Any]
     description: str = ""
+    required_arguments: tuple[str, ...] = ()
+    argument_types: Mapping[str, type] = field(default_factory=dict)
+    requires_approval: bool = False
+
+    def __post_init__(self) -> None:
+        if len(set(self.required_arguments)) != len(self.required_arguments):
+            raise AgentError("required argument names must be unique")
+        if any(not name for name in self.required_arguments):
+            raise AgentError("required argument names must be non-empty")
+        if any(not name for name in self.argument_types):
+            raise AgentError("argument type names must be non-empty")
 
 
 class ToolRegistry:
@@ -113,26 +124,48 @@ class AgentRuntime:
         self.max_output_bytes = max_output_bytes
         self.max_memory_items = max_memory_items
 
-    def run(self, actions: list[Action], memory: Memory | None = None) -> ExecutionReport:
+    @staticmethod
+    def _validate_arguments(tool: Tool, arguments: Mapping[str, Any]) -> None:
+        missing = set(tool.required_arguments) - arguments.keys()
+        if missing:
+            raise AgentError(f"missing required arguments: {sorted(missing)}")
+        for name, expected in tool.argument_types.items():
+            if name in arguments:
+                value = arguments[name]
+                valid = type(value) is expected if expected in (str, int, float, bool) else isinstance(value, expected)
+                if not valid:
+                    raise AgentError(f"argument {name} must be {expected.__name__}")
+
+    def run(
+        self,
+        actions: list[Action],
+        memory: Memory | None = None,
+        *,
+        approved_tools: set[str] | frozenset[str] = frozenset(),
+    ) -> ExecutionReport:
         state = memory or Memory(self.max_memory_items)
         if len(actions) > self.max_steps:
             raise AgentError(f"plan exceeds step budget ({self.max_steps})")
         steps: list[Step] = []
         for index, action in enumerate(actions, start=1):
             tool = self.registry.get(action.tool)
+            started = monotonic()
             try:
-                encoded_input = json.dumps(dict(action.arguments), allow_nan=False).encode()
+                arguments = dict(action.arguments)
+                if tool.requires_approval and tool.name not in approved_tools:
+                    raise AgentError(f"tool requires explicit approval: {tool.name}")
+                self._validate_arguments(tool, arguments)
+                encoded_input = json.dumps(arguments, allow_nan=False).encode()
                 if len(encoded_input) > self.max_output_bytes:
                     raise AgentError("tool input exceeds byte budget")
-                started = monotonic()
-                output = tool.handler(MappingProxyType(dict(action.arguments)), state)
+                output = tool.handler(MappingProxyType(arguments), state)
                 encoded_output = json.dumps(output, allow_nan=False).encode()
                 elapsed = (monotonic() - started) * 1000
                 if len(encoded_output) > self.max_output_bytes:
                     raise AgentError("tool output exceeds byte budget")
                 steps.append(Step(index, tool.name, "succeeded", elapsed, output))
             except Exception as exc:
-                elapsed = (monotonic() - started) * 1000 if "started" in locals() else 0.0
+                elapsed = (monotonic() - started) * 1000
                 steps.append(Step(index, tool.name, "failed", elapsed, error=f"{type(exc).__name__}: {exc}"))
                 return ExecutionReport("failed", tuple(steps), state.snapshot())
         return ExecutionReport("succeeded", tuple(steps), state.snapshot())

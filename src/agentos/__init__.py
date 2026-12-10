@@ -2,4 +2,4 @@
 from .runtime import Action, AgentRuntime, ExecutionReport, Memory, Tool, ToolRegistry
 
 __all__ = ["Action", "AgentRuntime", "ExecutionReport", "Memory", "Tool", "ToolRegistry"]
-__version__ = "0.1.0"
+__version__ = "0.2.0"

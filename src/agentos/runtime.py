@@ -75,16 +75,17 @@ class Memory:
             raise AgentError("memory key must be non-empty")
         if self.max_items == 0:
             return
-        json.dumps(value, allow_nan=False)
+        value = json.loads(json.dumps(value, allow_nan=False))
         if key not in self._items and len(self._items) >= self.max_items:
             del self._items[next(iter(self._items))]
         self._items[key] = value
 
     def recall(self, key: str, default: Any = None) -> Any:
-        return self._items.get(key, default)
+        from copy import deepcopy
+        return deepcopy(self._items[key]) if key in self._items else default
 
     def snapshot(self) -> Mapping[str, Any]:
-        return MappingProxyType(dict(self._items))
+        return MappingProxyType(json.loads(json.dumps(self._items, allow_nan=False)))
 
 
 @dataclass(frozen=True, slots=True)
@@ -143,7 +144,7 @@ class AgentRuntime:
         *,
         approved_tools: set[str] | frozenset[str] = frozenset(),
     ) -> ExecutionReport:
-        state = memory or Memory(self.max_memory_items)
+        state = memory if memory is not None else Memory(self.max_memory_items)
         if len(actions) > self.max_steps:
             raise AgentError(f"plan exceeds step budget ({self.max_steps})")
         steps: list[Step] = []

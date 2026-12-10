@@ -1,5 +1,9 @@
 # AgentOS
 
+## v0.9.0 development preview
+
+Explicit multi-agent delegation, isolated memories, shared step and byte budgets, scoped approvals, defensive JSON memory copies and metadata-only summaries. See [milestones and limits](docs/v0.9.md). AI-assisted educational implementation.
+
 ## v0.4.0 milestone
 
 Planner callback selects one action at a time from a read-only metadata history. The same runtime contracts and approvals apply; one global step limit and stop-on-failure. No external LLM or sandbox.

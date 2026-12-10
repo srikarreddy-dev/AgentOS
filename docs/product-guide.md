@@ -44,3 +44,7 @@ Existing MIT grants remain unchanged. Publicly released preview code is not prop
 ## Registered-plan preflight preview
 
 Call `runtime.preflight(actions, approved_tools={"read"})` on an AgentRuntime to check registered tools, approvals, argument contracts, JSON input size and step limits without invoking a handler. Findings contain a step and reason, not argument values. Passing does not reserve permissions, validate external effects or authorize execution. Recheck all controls at runtime; trusted handlers and OS/service authorization remain separate.
+
+## Versioned plan review profiles (local collaboration preview)
+
+Example JSON: `{"schema_version":1,"profile_id":"ops","revision":4,"allowed_tools":["read","write"],"max_steps":2}`. Use `from agentos.plan_profile import load_profile, review_plan`. Load the reviewed file with `load_profile(path, expected_sha256=digest)` and call `review_plan(runtime, actions, profile)`. A profile limits tool names and steps, while registered preflight checks arguments, input budget and required approvals. Both checks must pass; profiles do not grant approvals. Approved tools must be separately supplied by a trusted caller. Reports include profile ID, revision and exact-byte digest but always mark execution_authorized false. Neither review nor loading executes tool handlers. This is an offline advisory check, not enforcement on subsequent run calls, hosted access control or an execution sandbox.

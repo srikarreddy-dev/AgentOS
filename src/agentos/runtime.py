@@ -1,0 +1,138 @@
+"""A deterministic and auditable executor for explicitly supplied agent actions."""
+from __future__ import annotations
+
+import json
+import re
+from dataclasses import dataclass
+from time import monotonic
+from types import MappingProxyType
+from typing import Any, Callable, Mapping
+
+
+_NAME = re.compile(r"^[a-z][a-z0-9_.-]{0,63}$")
+
+
+class AgentError(ValueError):
+    pass
+
+
+@dataclass(frozen=True, slots=True)
+class Action:
+    tool: str
+    arguments: Mapping[str, Any]
+
+
+@dataclass(frozen=True, slots=True)
+class Tool:
+    name: str
+    handler: Callable[[Mapping[str, Any], "Memory"], Any]
+    description: str = ""
+
+
+class ToolRegistry:
+    def __init__(self) -> None:
+        self._tools: dict[str, Tool] = {}
+
+    def register(self, tool: Tool) -> None:
+        if not _NAME.fullmatch(tool.name):
+            raise AgentError("tool name must match the documented identifier format")
+        if tool.name in self._tools:
+            raise AgentError(f"tool already registered: {tool.name}")
+        self._tools[tool.name] = tool
+
+    def get(self, name: str) -> Tool:
+        try:
+            return self._tools[name]
+        except KeyError as exc:
+            raise AgentError(f"tool is not allowlisted: {name}") from exc
+
+    @property
+    def names(self) -> tuple[str, ...]:
+        return tuple(sorted(self._tools))
+
+
+class Memory:
+    """Small in-process FIFO memory with explicit capacity."""
+    def __init__(self, max_items: int = 100) -> None:
+        if max_items < 0:
+            raise ValueError("max_items cannot be negative")
+        self.max_items = max_items
+        self._items: dict[str, Any] = {}
+
+    def remember(self, key: str, value: Any) -> None:
+        if not key:
+            raise AgentError("memory key must be non-empty")
+        if self.max_items == 0:
+            return
+        json.dumps(value, allow_nan=False)
+        if key not in self._items and len(self._items) >= self.max_items:
+            del self._items[next(iter(self._items))]
+        self._items[key] = value
+
+    def recall(self, key: str, default: Any = None) -> Any:
+        return self._items.get(key, default)
+
+    def snapshot(self) -> Mapping[str, Any]:
+        return MappingProxyType(dict(self._items))
+
+
+@dataclass(frozen=True, slots=True)
+class Step:
+    index: int
+    tool: str
+    status: str
+    elapsed_ms: float
+    output: Any = None
+    error: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class ExecutionReport:
+    status: str
+    steps: tuple[Step, ...]
+    memory: Mapping[str, Any]
+
+    @property
+    def succeeded(self) -> bool:
+        return self.status == "succeeded"
+
+
+class AgentRuntime:
+    def __init__(
+        self,
+        registry: ToolRegistry,
+        *,
+        max_steps: int = 8,
+        max_output_bytes: int = 16_384,
+        max_memory_items: int = 100,
+    ) -> None:
+        if max_steps < 1 or max_output_bytes < 1:
+            raise ValueError("execution budgets must be positive")
+        self.registry = registry
+        self.max_steps = max_steps
+        self.max_output_bytes = max_output_bytes
+        self.max_memory_items = max_memory_items
+
+    def run(self, actions: list[Action], memory: Memory | None = None) -> ExecutionReport:
+        state = memory or Memory(self.max_memory_items)
+        if len(actions) > self.max_steps:
+            raise AgentError(f"plan exceeds step budget ({self.max_steps})")
+        steps: list[Step] = []
+        for index, action in enumerate(actions, start=1):
+            tool = self.registry.get(action.tool)
+            try:
+                encoded_input = json.dumps(dict(action.arguments), allow_nan=False).encode()
+                if len(encoded_input) > self.max_output_bytes:
+                    raise AgentError("tool input exceeds byte budget")
+                started = monotonic()
+                output = tool.handler(MappingProxyType(dict(action.arguments)), state)
+                encoded_output = json.dumps(output, allow_nan=False).encode()
+                elapsed = (monotonic() - started) * 1000
+                if len(encoded_output) > self.max_output_bytes:
+                    raise AgentError("tool output exceeds byte budget")
+                steps.append(Step(index, tool.name, "succeeded", elapsed, output))
+            except Exception as exc:
+                elapsed = (monotonic() - started) * 1000 if "started" in locals() else 0.0
+                steps.append(Step(index, tool.name, "failed", elapsed, error=f"{type(exc).__name__}: {exc}"))
+                return ExecutionReport("failed", tuple(steps), state.snapshot())
+        return ExecutionReport("succeeded", tuple(steps), state.snapshot())

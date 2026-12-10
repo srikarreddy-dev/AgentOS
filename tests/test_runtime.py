@@ -6,8 +6,10 @@ from agentos.runtime import AgentError
 
 def registry():
     tools = ToolRegistry()
-    tools.register(Tool("add", lambda args, memory: args["a"] + args["b"]))
-    tools.register(Tool("save", lambda args, memory: memory.remember(args["key"], args["value"]) or True))
+    tools.register(Tool("add", lambda args, memory: args["a"] + args["b"],
+                        required_arguments=("a", "b"), argument_types={"a": int, "b": int}))
+    tools.register(Tool("save", lambda args, memory: memory.remember(args["key"], args["value"]) or True,
+                        required_arguments=("key", "value"), argument_types={"key": str}))
     return tools
 
 
@@ -67,3 +69,24 @@ def test_duplicate_tool_registration_is_rejected():
     tools = registry()
     with pytest.raises(AgentError, match="already registered"):
         tools.register(Tool("add", lambda args, memory: None))
+
+
+def test_required_arguments_and_types_are_validated():
+    runtime = AgentRuntime(registry())
+    missing = runtime.run([Action("add", {"a": 1})])
+    wrong = runtime.run([Action("add", {"a": True, "b": 2})])
+    assert missing.status == "failed" and "missing required" in missing.steps[0].error
+    assert wrong.status == "failed" and "must be int" in wrong.steps[0].error
+
+
+def test_approval_gate_fails_closed_and_explicit_approval_works():
+    tools = ToolRegistry()
+    calls = []
+    tools.register(Tool("delete_record", lambda args, memory: calls.append(args["id"]) or "deleted",
+                        required_arguments=("id",), argument_types={"id": str}, requires_approval=True))
+    runtime = AgentRuntime(tools)
+    action = Action("delete_record", {"id": "record-1"})
+    denied = runtime.run([action])
+    allowed = runtime.run([action], approved_tools={"delete_record"})
+    assert denied.status == "failed" and "requires explicit approval" in denied.steps[0].error
+    assert allowed.succeeded and calls == ["record-1"]

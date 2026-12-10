@@ -5,16 +5,16 @@ A bounded, auditable executor for explicitly supplied agent tool plans. No model
 ## Quick start
 
     python -m pip install -e .
-    python examples/local_agent.py
     pytest
 
-## v0.1.0
+## v0.2.0
 
 - Explicit tool allowlist and duplicate-name rejection.
+- Required argument and primitive-type contracts.
+- Explicit approval gates for tools marked sensitive.
 - Finite action plans with a step budget.
 - JSON input/output validation and byte budgets.
-- Bounded FIFO in-memory state.
-- Per-step status, elapsed time and failure trace.
-- Fail-closed behavior for unknown tools and stop-on-error execution.
+- Bounded FIFO in-memory state and per-step execution trace.
+- Fail-closed behavior for unknown tools and unapproved actions.
 
 This is an orchestration substrate, not an autonomous agent or production sandbox. See docs/security-model.md.

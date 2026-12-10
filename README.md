@@ -1,32 +1,35 @@
 # AgentOS
 
-## v0.9.0 development preview
+**A bounded, auditable tool-execution runtime for Python.**  
+**Version:** 1.0.0-rc.1 · **Status:** Release candidate, not an autonomous-agent platform.
 
-Explicit multi-agent delegation, isolated memories, shared step and byte budgets, scoped approvals, defensive JSON memory copies and metadata-only summaries. See [milestones and limits](docs/v0.9.md). AI-assisted educational implementation.
+AgentOS executes explicitly supplied tool plans through a registered allowlist. It validates action contracts, applies approval gates, bounds execution and memory, and records metadata-only execution summaries.
 
-## v0.4.0 milestone
+## Capabilities
 
-Planner callback selects one action at a time from a read-only metadata history. The same runtime contracts and approvals apply; one global step limit and stop-on-failure. No external LLM or sandbox.
-
-## v0.3.0 milestone
-
-AuditStore records completed execution reports transactionally in SQLite, excluding arguments, output, memory and error text. It is not crash-safe execution journaling or a tamper-proof audit service.
-
-A bounded, auditable executor for explicitly supplied agent tool plans. No model provider or external API is required.
+- Explicit tool registry, schemas and duplicate-name rejection.
+- Required argument and primitive-type validation.
+- Approval gates for tools marked sensitive.
+- Bounded action plans, shared step/byte budgets and fail-closed unknown tools.
+- Defensive, per-agent memory isolation for sequential team delegation.
+- Payload-free SQLite audit summaries and aggregate reporting.
 
 ## Quick start
 
-    python -m pip install -e .
-    pytest
+Requires Python 3.11+.
 
-## v0.2.0
+\`\`\`bash
+python -m pip install -e .
+pytest
+python examples/team_demo.py
+\`\`\`
 
-- Explicit tool allowlist and duplicate-name rejection.
-- Required argument and primitive-type contracts.
-- Explicit approval gates for tools marked sensitive.
-- Finite action plans with a step budget.
-- JSON input/output validation and byte budgets.
-- Bounded FIFO in-memory state and per-step execution trace.
-- Fail-closed behavior for unknown tools and unapproved actions.
+## Security model and limits
 
-This is an orchestration substrate, not an autonomous agent or production sandbox. See docs/security-model.md.
+Registered tool handlers are trusted Python code running in the current process. AgentOS is not a sandbox, container boundary or permission system for arbitrary code. It does not include an LLM provider, autonomous planning model, network policy engine, hard execution timeout or rollback for external side effects. Approval gates are explicit runtime checks and do not replace operating-system or service authorization.
+
+See [security model](docs/security-model.md), [v0.9 implementation notes](docs/v0.9.md) and the [v1.0 release gate](docs/v1.0-release-checklist.md).
+
+## License
+
+MIT; see [LICENSE](LICENSE).

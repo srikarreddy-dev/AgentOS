@@ -1,15 +1,20 @@
 # AgentOS
 
-**Local agent orchestration framework — Python.**
+A bounded, auditable executor for explicitly supplied agent tool plans. No model provider or external API is required.
 
-AI-assisted educational portfolio project.
+## Quick start
 
-## Status
+    python -m pip install -e .
+    python examples/local_agent.py
+    pytest
 
-Repository initialized; implementation and verification are pending. No release or working capability is claimed yet.
+## v0.1.0
 
-## Planned scope
+- Explicit tool allowlist and duplicate-name rejection.
+- Finite action plans with a step budget.
+- JSON input/output validation and byte budgets.
+- Bounded FIFO in-memory state.
+- Per-step status, elapsed time and failure trace.
+- Fail-closed behavior for unknown tools and stop-on-error execution.
 
-Tool contracts, execution state, bounded planning and memory.
-
-Development will proceed through versioned milestones with tests, documented limitations and reproducible examples. No production-readiness claim.
+This is an orchestration substrate, not an autonomous agent or production sandbox. See docs/security-model.md.

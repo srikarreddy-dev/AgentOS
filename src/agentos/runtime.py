@@ -137,6 +137,41 @@ class AgentRuntime:
                 if not valid:
                     raise AgentError(f"argument {name} must be {expected.__name__}")
 
+    def preflight(
+        self,
+        actions: list[Action],
+        *,
+        approved_tools: set[str] | frozenset[str] = frozenset(),
+    ) -> dict[str, Any]:
+        """Check registered contracts without running handlers or authorizing execution."""
+        if not isinstance(actions, (list, tuple)) or len(actions) > 10000:
+            raise AgentError("invalid preflight plan")
+        findings: list[dict[str, Any]] = []
+        if len(actions) > self.max_steps:
+            findings.append({"step": self.max_steps + 1, "reason": "step_budget"})
+        for index, action in enumerate(actions, 1):
+            if not isinstance(action, Action) or not isinstance(action.tool, str):
+                findings.append({"step": index, "reason": "invalid_action"})
+                continue
+            try:
+                tool = self.registry.get(action.tool)
+            except AgentError:
+                findings.append({"step": index, "reason": "not_registered"})
+                continue
+            if tool.requires_approval and tool.name not in approved_tools:
+                findings.append({"step": index, "reason": "approval_required"})
+            try:
+                arguments = dict(action.arguments)
+                self._validate_arguments(tool, arguments)
+                encoded = json.dumps(arguments, allow_nan=False).encode()
+            except (AgentError, TypeError, ValueError, RecursionError):
+                findings.append({"step": index, "reason": "invalid_arguments"})
+                continue
+            if len(encoded) > self.max_output_bytes:
+                findings.append({"step": index, "reason": "input_budget"})
+        return {"version": 1, "steps": len(actions), "passed": not findings,
+                "findings": findings, "execution_authorized": False}
+
     def run(
         self,
         actions: list[Action],

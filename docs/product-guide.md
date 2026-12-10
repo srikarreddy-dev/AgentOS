@@ -20,7 +20,7 @@ Use `from agentos.plan_policy import inspect_plan; print(inspect_plan(["read", "
 | Edition | Scope | Release requirement |
 |---|---|---|
 | Community | Existing documented core | Available; version and limitations in README |
-| Pro | Offline allowlist and step-budget inspection; Versioned plan-policy profiles, argument validation preflight and metadata-only decision evidence | Preview implemented; remaining features require documented API, positive and negative tests, clean-install verification and versioned outputs |
+| Pro | Offline allowlist and registered-plan preflight; versioned plan-policy profiles and durable metadata-only decision evidence | Preview implemented; remaining features require documented API, positive and negative tests, clean-install verification and versioned outputs |
 | Team | Scoped agent/team policy distribution, explicit approval workflow and review history | Planned; demonstrate scope isolation, authorized collaboration, configuration history and conflict handling |
 | Enterprise | Isolated execution, external identity, durable audit, secrets handling and independent threat-model review | Planned; threat model, least privilege, recovery/retention tests, independent review and support terms |
 | Commercial/OEM | Support, integration and separately negotiated add-ons | Not offered; ownership, dependency and written agreement review required |
@@ -40,3 +40,7 @@ Existing MIT grants remain unchanged. Publicly released preview code is not prop
 - [ ] Complete Team and Enterprise isolation, governance and audit controls.
 - [ ] Publish versioned artifacts, user/administrator guides and upgrade/rollback notes.
 - [ ] Independently review release and document support/security contact arrangements.
+
+## Registered-plan preflight preview
+
+Call `runtime.preflight(actions, approved_tools={"read"})` on an AgentRuntime to check registered tools, approvals, argument contracts, JSON input size and step limits without invoking a handler. Findings contain a step and reason, not argument values. Passing does not reserve permissions, validate external effects or authorize execution. Recheck all controls at runtime; trusted handlers and OS/service authorization remain separate.

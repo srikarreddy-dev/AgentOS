@@ -1,5 +1,9 @@
 # AgentOS
 
+## v0.4.0 milestone
+
+Planner callback selects one action at a time from a read-only metadata history. The same runtime contracts and approvals apply; one global step limit and stop-on-failure. No external LLM or sandbox.
+
 ## v0.3.0 milestone
 
 AuditStore records completed execution reports transactionally in SQLite, excluding arguments, output, memory and error text. It is not crash-safe execution journaling or a tamper-proof audit service.

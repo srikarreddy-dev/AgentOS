@@ -35,3 +35,11 @@ def test_receipt_redacts_and_detects_changes():
 def test_empty_execution_receipt():
     receipt = execution_receipt(AgentRuntime(ToolRegistry()).run([]), "empty")
     assert verify_receipt(receipt, receipt["receipt_sha256"])
+
+
+def test_malformed_receipts_fail_closed():
+    assert not verify_receipt(None, "0" * 64)
+    assert not verify_receipt([], "0" * 64)
+    receipt = execution_receipt(AgentRuntime(ToolRegistry()).run([]), "empty")
+    receipt["steps"] = [None]
+    assert not verify_receipt(receipt, receipt["receipt_sha256"])

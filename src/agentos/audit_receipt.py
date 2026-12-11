@@ -51,7 +51,7 @@ def execution_receipt(report: ExecutionReport, run_id: str):
 def verify_receipt(receipt, expected_sha256):
     """Reject altered, reordered, or truncated receipts using an external anchor."""
     try:
-        if set(receipt) != {"schema_version", "run_id", "status", "steps",
+        if not isinstance(receipt, dict) or set(receipt) != {"schema_version", "run_id", "status", "steps",
                             "chain_head", "receipt_sha256"}:
             return False
         if type(receipt["schema_version"]) is not int or receipt["schema_version"] != 1:
@@ -65,7 +65,7 @@ def verify_receipt(receipt, expected_sha256):
         previous = _digest({"schema_version": 1, "run_id": run_id})
         steps = []
         for row in chain:
-            if set(row) != {"index", "tool", "status", "previous_sha256", "sha256"}:
+            if not isinstance(row, dict) or set(row) != {"index", "tool", "status", "previous_sha256", "sha256"}:
                 return False
             body = {key: value for key, value in row.items() if key != "sha256"}
             if row["previous_sha256"] != previous or row["sha256"] != _digest(body):

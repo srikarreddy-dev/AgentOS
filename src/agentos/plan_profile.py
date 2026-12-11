@@ -81,3 +81,33 @@ def review_plan(runtime: AgentRuntime, actions: list[Action], profile: PlanProfi
         "passed": policy["passed"] and registered["passed"],
         "execution_authorized": False,
     }
+
+
+def run_reviewed(runtime: AgentRuntime, actions: list[Action], profile: PlanProfile,
+                 *, approved_tools=frozenset(), memory=None):
+    """Preflight an entire JSON plan before any handler, then execute its snapshot.
+
+    The caller must supply a trusted profile, registry and approval set. This is
+    local enforcement, not a sandbox, transaction or external authorization.
+    """
+    if not isinstance(actions, (list, tuple)) or len(actions) > min(profile.max_steps, runtime.max_steps):
+        raise ValueError("plan exceeds reviewed step budget")
+    approvals = frozenset(approved_tools)
+    snapshot = []
+    for action in actions:
+        if not isinstance(action, Action) or not isinstance(action.tool, str):
+            raise ValueError("invalid action")
+        try:
+            arguments = dict(action.arguments)
+            if any(not isinstance(key, str) for key in arguments):
+                raise ValueError("argument keys must be strings")
+            raw = json.dumps(arguments, allow_nan=False).encode()
+            if len(raw) > runtime.max_output_bytes:
+                raise ValueError("input exceeds byte budget")
+            snapshot.append(Action(action.tool, json.loads(raw)))
+        except (TypeError, ValueError, RecursionError) as error:
+            raise ValueError("invalid reviewed arguments") from error
+    review = review_plan(runtime, snapshot, profile, approved_tools=approvals)
+    if not review["passed"]:
+        raise ValueError("reviewed plan rejected")
+    return runtime.run(snapshot, memory, approved_tools=approvals)

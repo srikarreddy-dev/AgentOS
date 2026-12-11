@@ -60,3 +60,7 @@ Run `python3 tools/release_inventory.py > /tmp/source-inventory.json` from a cle
 ## Reviewed execution entry point
 
 Use `run_reviewed(runtime, actions, profile, approved_tools={...})` from `agentos.plan_profile` to enforce a trusted profile against a JSON-normalized snapshot of the entire plan before any handler runs. The runtime still checks per-step approval and argument budgets. Rejection raises `ValueError` before execution. JSON normalization converts tuples to lists and callers should use JSON-compatible argument contracts. The approval set must come from a trusted caller; the profile does not grant approval. This does not sandbox handlers, prevent external effects, roll back partial execution or make mutable registries safe against concurrent modification. Use a trusted registry without concurrent writers. The existing `run` method remains available and does not enforce the profile.
+
+## Package verification
+
+CI builds the source distribution and wheel, checks distribution metadata with Twine, installs the wheel in a fresh virtual environment outside the source tree, runs pip check and imports the installed module. It archives the packages and SHA-256 checksums as CI artifacts. This is package validation, not publication to a package registry, independent reproducibility or stable release approval. The current release-candidate version is unchanged.

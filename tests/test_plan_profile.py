@@ -55,3 +55,39 @@ def test_duplicate_key(tmp_path):
     path.write_text('{"revision":1,"revision":2}', encoding="utf-8")
     with pytest.raises(ValueError, match="duplicate"):
         load_profile(path)
+
+
+def test_reviewed_execution_rejects_entire_plan_before_side_effect(tmp_path):
+    from agentos.plan_profile import run_reviewed
+
+    path = tmp_path / "profile.json"
+    path.write_text(json.dumps(profile()), encoding="utf-8")
+    settings = load_profile(path)
+    calls = []
+    registry = ToolRegistry()
+    registry.register(Tool("read", lambda args, memory: calls.append("read")))
+    registry.register(Tool("write", lambda args, memory: calls.append("write"),
+                           requires_approval=True))
+    runtime = AgentRuntime(registry)
+    actions = [Action("read", {}), Action("write", {})]
+    with pytest.raises(ValueError, match="rejected"):
+        run_reviewed(runtime, actions, settings)
+    assert calls == []
+    assert run_reviewed(runtime, actions, settings, approved_tools={"write"}).succeeded
+    assert calls == ["read", "write"]
+
+
+def test_reviewed_execution_snapshots_arguments(tmp_path):
+    from agentos.plan_profile import run_reviewed
+
+    path = tmp_path / "profile.json"
+    path.write_text(json.dumps(profile()), encoding="utf-8")
+    settings = load_profile(path)
+    later = {"items": ["original"]}
+    registry = ToolRegistry()
+    registry.register(Tool("read", lambda args, memory: later["items"].append("changed")))
+    registry.register(Tool("write", lambda args, memory: args["items"]))
+    report = run_reviewed(AgentRuntime(registry),
+                          [Action("read", {}), Action("write", later)], settings)
+    assert report.succeeded
+    assert report.steps[1].output == ["original"]
